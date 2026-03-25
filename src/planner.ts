@@ -1,8 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { SearchQuery } from "./types.js";
 
-const client = new Anthropic();
-
 const SYSTEM_PROMPT = `You are a research assistant. Given a topic or question, generate targeted search queries that will help gather comprehensive information.
 
 For each query, provide:
@@ -18,11 +16,24 @@ Output ONLY valid JSON in this exact structure:
 
 Do not include markdown fences. Output only the JSON object.`;
 
+let defaultClient: Anthropic | null = null;
+
+function getClient(): Anthropic {
+  if (!defaultClient) {
+    defaultClient = new Anthropic();
+  }
+  return defaultClient;
+}
+
+export function setClient(client: Anthropic | null): void {
+  defaultClient = client;
+}
+
 export async function planQueries(
   topic: string,
   maxQueries: number
 ): Promise<SearchQuery[]> {
-  const message = await client.messages.create({
+  const message = await getClient().messages.create({
     model: "claude-haiku-4-5-20251001",
     max_tokens: 1024,
     system: SYSTEM_PROMPT,

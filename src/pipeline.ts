@@ -25,12 +25,16 @@ export async function runPipeline(request: ResearchRequest): Promise<PipelineRes
 
   for (const q of queries) {
     console.log(`[pipeline] Searching: ${q.query}`);
-    const results = await provider.search(q.query, maxSources);
-    for (const r of results) {
-      if (!seen.has(r.url)) {
-        seen.add(r.url);
-        allResults.push(r);
+    try {
+      const results = await provider.search(q.query, maxSources);
+      for (const r of results) {
+        if (!seen.has(r.url)) {
+          seen.add(r.url);
+          allResults.push(r);
+        }
       }
+    } catch (err) {
+      console.error(`[pipeline] Search failed for "${q.query}":`, err);
     }
   }
   console.log(`[pipeline] Found ${allResults.length} unique results`);

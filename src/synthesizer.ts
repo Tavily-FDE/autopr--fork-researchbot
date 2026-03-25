@@ -1,8 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { ExtractedSource, ResearchReport } from "./types.js";
 
-const client = new Anthropic();
-
 const SYSTEM_PROMPT = `You are a research analyst. Given a set of source materials about a topic, synthesize them into a structured research report.
 
 Your report must include:
@@ -27,6 +25,19 @@ Output ONLY valid JSON in this exact structure:
 
 Do not include markdown fences. Output only the JSON object.`;
 
+let defaultClient: Anthropic | null = null;
+
+function getClient(): Anthropic {
+  if (!defaultClient) {
+    defaultClient = new Anthropic();
+  }
+  return defaultClient;
+}
+
+export function setClient(client: Anthropic | null): void {
+  defaultClient = client;
+}
+
 function buildSourceContext(sources: ExtractedSource[]): string {
   return sources
     .map(
@@ -42,7 +53,7 @@ export async function synthesize(
 ): Promise<ResearchReport> {
   const sourceContext = buildSourceContext(sources);
 
-  const message = await client.messages.create({
+  const message = await getClient().messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 8192,
     system: SYSTEM_PROMPT,

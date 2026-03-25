@@ -20,26 +20,40 @@ export class BraveSearchProvider implements SearchProvider {
     url.searchParams.set("q", query);
     url.searchParams.set("count", String(count));
 
-    const response = await fetch(url.toString(), {
-      headers: {
-        Accept: "application/json",
-        "X-Subscription-Token": this.apiKey,
-      },
-    });
+    const maxRetries = 2;
+    let lastError: Error | null = null;
 
-    if (!response.ok) {
-      throw new Error(`Brave Search API error: ${response.status} ${response.statusText}`);
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const response = await fetch(url.toString(), {
+        headers: {
+          Accept: "application/json",
+          "X-Subscription-Token": this.apiKey,
+        },
+      });
+
+      if (response.ok) {
+        const data = (await response.json()) as {
+          web?: { results?: Array<{ title: string; url: string; description: string }> };
+        };
+
+        return (data.web?.results ?? []).map((r) => ({
+          title: r.title,
+          url: r.url,
+          snippet: r.description,
+        }));
+      }
+
+      if (response.status === 429 && attempt < maxRetries) {
+        const backoffMs = 1000 * (attempt + 1);
+        console.warn(`[search] Rate limited, retrying in ${backoffMs}ms (attempt ${attempt + 1}/${maxRetries})`);
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+        continue;
+      }
+
+      lastError = new Error(`Brave Search API error: ${response.status} ${response.statusText}`);
     }
 
-    const data = (await response.json()) as {
-      web?: { results?: Array<{ title: string; url: string; description: string }> };
-    };
-
-    return (data.web?.results ?? []).map((r) => ({
-      title: r.title,
-      url: r.url,
-      snippet: r.description,
-    }));
+    throw lastError ?? new Error("Brave Search API error: unknown");
   }
 }
 
