@@ -13,7 +13,9 @@ npm install
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `ANTHROPIC_API_KEY` | Yes | Claude API key |
-| `BRAVE_SEARCH_API_KEY` | Yes | Brave Search API key |
+| `SEARCH_PROVIDER` | No | Search provider to use: `brave` (default) or `tavily` |
+| `BRAVE_SEARCH_API_KEY` | Yes (if using Brave) | Brave Search API key |
+| `TAVILY_API_KEY` | Yes (if using Tavily) | Tavily Search API key |
 | `PORT` | No | Server port (default 3000) |
 | `MAX_SOURCE_TOKENS` | No | Max tokens per source (default 4000) |
 
@@ -63,7 +65,7 @@ npm run dev          # Dev server with watch
 The pipeline flows through these stages:
 
 1. **Query Planning** — Claude decomposes the topic into targeted search queries
-2. **Web Search** — Brave Search API fetches results for each query
+2. **Web Search** — Configurable search provider (Brave Search or Tavily) fetches results for each query
 3. **Source Extraction** — Top URLs are fetched and text is extracted
 4. **Synthesis** — Claude synthesizes sources into a structured report
 5. **Report Output** — Formatted markdown with sections and citations

@@ -99,3 +99,7 @@ export function getSearchProvider(): SearchProvider {
 export function setSearchProvider(provider: SearchProvider): void {
   defaultProvider = provider;
 }
+
+export function resetSearchProvider(): void {
+  defaultProvider = null;
+}

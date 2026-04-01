@@ -1,6 +1,6 @@
 import { describe, it, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { BraveSearchProvider, TavilySearchProvider, setSearchProvider, getSearchProvider } from "../search.js";
+import { BraveSearchProvider, TavilySearchProvider, setSearchProvider, resetSearchProvider, getSearchProvider } from "../search.js";
 import { config } from "../config.js";
 
 describe("BraveSearchProvider", () => {
@@ -139,12 +139,49 @@ describe("TavilySearchProvider", () => {
     const provider = new TavilySearchProvider("tvly-test-key");
     assert.ok(provider);
   });
+
+  it("maps search results correctly", async () => {
+    const provider = new TavilySearchProvider("tvly-test-key");
+
+    // Mock the internal client's search method
+    const mockSearch = mock.fn(async () => ({
+      results: [
+        { title: "Tavily Result 1", url: "https://example.com/1", content: "Content snippet 1", score: 0.9 },
+        { title: "Tavily Result 2", url: "https://example.com/2", content: "Content snippet 2", score: 0.8 },
+      ],
+    }));
+    (provider as unknown as { client: { search: typeof mockSearch } }).client = { search: mockSearch } as never;
+
+    const results = await provider.search("test query", 5);
+
+    assert.equal(results.length, 2);
+    assert.equal(results[0].title, "Tavily Result 1");
+    assert.equal(results[0].url, "https://example.com/1");
+    assert.equal(results[0].snippet, "Content snippet 1");
+    assert.equal(results[1].title, "Tavily Result 2");
+    assert.equal(results[1].snippet, "Content snippet 2");
+    assert.equal(mockSearch.mock.calls.length, 1);
+    const call = mockSearch.mock.calls[0] as unknown as { arguments: unknown[] };
+    assert.equal(call.arguments[0], "test query");
+    assert.deepEqual(call.arguments[1], { maxResults: 5 });
+  });
+
+  it("handles empty results", async () => {
+    const provider = new TavilySearchProvider("tvly-test-key");
+
+    const mockSearch = mock.fn(async () => ({
+      results: undefined,
+    }));
+    (provider as unknown as { client: { search: typeof mockSearch } }).client = { search: mockSearch } as never;
+
+    const results = await provider.search("test query", 3);
+    assert.equal(results.length, 0);
+  });
 });
 
 describe("getSearchProvider", () => {
   afterEach(() => {
-    // Reset the cached provider
-    setSearchProvider(null as unknown as import("../search.js").SearchProvider);
+    resetSearchProvider();
   });
 
   it("returns a BraveSearchProvider by default when brave key is set", () => {
