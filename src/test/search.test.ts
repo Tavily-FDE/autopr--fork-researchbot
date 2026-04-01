@@ -1,6 +1,7 @@
 import { describe, it, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { BraveSearchProvider, setSearchProvider } from "../search.js";
+import { BraveSearchProvider, TavilySearchProvider, setSearchProvider, getSearchProvider } from "../search.js";
+import { config } from "../config.js";
 
 describe("BraveSearchProvider", () => {
   const originalFetch = globalThis.fetch;
@@ -123,5 +124,59 @@ describe("BraveSearchProvider", () => {
     const provider = new BraveSearchProvider("test-key");
     const results = await provider.search("test", 5);
     assert.equal(results.length, 0);
+  });
+});
+
+describe("TavilySearchProvider", () => {
+  it("throws if no API key is provided", () => {
+    assert.throws(
+      () => new TavilySearchProvider(""),
+      /TAVILY_API_KEY is required/
+    );
+  });
+
+  it("constructs successfully with an API key", () => {
+    const provider = new TavilySearchProvider("tvly-test-key");
+    assert.ok(provider);
+  });
+});
+
+describe("getSearchProvider", () => {
+  afterEach(() => {
+    // Reset the cached provider
+    setSearchProvider(null as unknown as import("../search.js").SearchProvider);
+  });
+
+  it("returns a BraveSearchProvider by default when brave key is set", () => {
+    const orig = { ...config };
+    Object.assign(config, { searchProvider: "brave", braveSearchApiKey: "test-brave-key", tavilyApiKey: "" });
+    try {
+      const provider = getSearchProvider();
+      assert.ok(provider instanceof BraveSearchProvider);
+    } finally {
+      Object.assign(config, orig);
+    }
+  });
+
+  it("returns a TavilySearchProvider when searchProvider is tavily", () => {
+    const orig = { ...config };
+    Object.assign(config, { searchProvider: "tavily", braveSearchApiKey: "", tavilyApiKey: "tvly-test" });
+    try {
+      const provider = getSearchProvider();
+      assert.ok(provider instanceof TavilySearchProvider);
+    } finally {
+      Object.assign(config, orig);
+    }
+  });
+
+  it("falls back to TavilySearchProvider when no brave key but tavily key exists", () => {
+    const orig = { ...config };
+    Object.assign(config, { searchProvider: "brave", braveSearchApiKey: "", tavilyApiKey: "tvly-test" });
+    try {
+      const provider = getSearchProvider();
+      assert.ok(provider instanceof TavilySearchProvider);
+    } finally {
+      Object.assign(config, orig);
+    }
   });
 });

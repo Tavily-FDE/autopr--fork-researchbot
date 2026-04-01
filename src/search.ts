@@ -1,3 +1,4 @@
+import { tavily } from "@tavily/core";
 import { config } from "./config.js";
 import type { SearchResult } from "./types.js";
 
@@ -57,11 +58,40 @@ export class BraveSearchProvider implements SearchProvider {
   }
 }
 
+export class TavilySearchProvider implements SearchProvider {
+  private client: ReturnType<typeof tavily>;
+
+  constructor(apiKey?: string) {
+    const key = apiKey ?? config.tavilyApiKey;
+    if (!key) {
+      throw new Error("TAVILY_API_KEY is required");
+    }
+    this.client = tavily({ apiKey: key });
+  }
+
+  async search(query: string, count: number): Promise<SearchResult[]> {
+    const response = await this.client.search(query, {
+      maxResults: count,
+    });
+
+    return (response.results ?? []).map((r) => ({
+      title: r.title,
+      url: r.url,
+      snippet: r.content,
+    }));
+  }
+}
+
 let defaultProvider: SearchProvider | null = null;
 
 export function getSearchProvider(): SearchProvider {
   if (!defaultProvider) {
-    defaultProvider = new BraveSearchProvider();
+    const provider = config.searchProvider;
+    if (provider === "tavily" || (!config.braveSearchApiKey && config.tavilyApiKey)) {
+      defaultProvider = new TavilySearchProvider();
+    } else {
+      defaultProvider = new BraveSearchProvider();
+    }
   }
   return defaultProvider;
 }
